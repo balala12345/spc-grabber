@@ -134,7 +134,7 @@ final class AppModel: ObservableObject {
             let cert = certData()
             let req = try await driver.request(identifier: cidStr)
             let idStr = (req.identifier as? String) ?? cidStr
-            let spc = try req.makeStreamingContentKeyRequestData(
+            let spc = try await req.makeStreamingContentKeyRequestData(
                 forApp: cert, contentIdentifier: Data(idStr.utf8), options: nil)
             pending = req
             spcB64 = spc.base64EncodedString()
