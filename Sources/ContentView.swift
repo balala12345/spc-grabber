@@ -33,7 +33,12 @@ struct ContentView: View {
                         Text("dev 1024（Apple 签发）").tag(0)
                         Text("fps2048（Apple 签发 2048）").tag(1)
                     }
-                    Toggle("protocolVersions [1,2]（v2 协议 SPC）", isOn: $m.protoVersions)
+                    Picker("protocolVersions", selection: $m.protoVersionChoice) {
+                        Text("默认（nil）").tag(0)
+                        Text("[1,2]").tag(1)
+                        Text("[2]").tag(2)
+                        Text("[1,2,3]").tag(3)
+                    }
                 }
 
                 Section("操作") {

@@ -47,7 +47,7 @@ final class AppModel: ObservableObject {
     @Published var adamId = ""
     @Published var svcId = ""
     @Published var certChoice = 0        // 0 = dev1024 (Apple 签发), 1 = 自签 2048
-    @Published var protoVersions = false // true → options 带 protocolVersions [1,2]（v2 协议：KEYVER=2/4K）
+    @Published var protoVersionChoice = 0 // 0=默认(nil) 1=[1,2] 2=[2] 3=[1,2,3]
     @Published var status = "就绪"
     @Published var spcB64 = ""
     @Published var spcSize = 0
@@ -136,8 +136,11 @@ final class AppModel: ObservableObject {
             let req = try await driver.request(identifier: cidStr)
             let idStr = (req.identifier as? String) ?? cidStr
             var opts: [String: Any]? = nil
-            if protoVersions {
-                opts = [AVContentKeyRequestProtocolVersionsKey: [1, 2]]
+            switch protoVersionChoice {
+            case 1: opts = [AVContentKeyRequestProtocolVersionsKey: [1, 2]]
+            case 2: opts = [AVContentKeyRequestProtocolVersionsKey: [2]]
+            case 3: opts = [AVContentKeyRequestProtocolVersionsKey: [1, 2, 3]]
+            default: opts = nil
             }
             let spc = try await req.makeStreamingContentKeyRequestData(
                 forApp: cert, contentIdentifier: Data(idStr.utf8), options: opts)
