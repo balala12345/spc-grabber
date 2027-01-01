@@ -179,7 +179,11 @@ final class AppModel: ObservableObject {
                 + " | \(r.vlen)B | " + shown
         }
         log("解密成功：\(recs.count) 条 TLLV")
-        status = "TLLV 解密完成（\(recs.count) 条）"
+        let pvu = recs.first { $0.tag == 0x5D81BCBCC7F61703 }?.value
+        let hasV3 = recs.contains { $0.tag == 0x697AF6213858562F } || recs.contains { $0.tag == 0xDB30B89DCB5834B3 }
+        let pvuStr = pvu.map { String(format: "%d", $0.count >= 4 ? $0.be32(0) : 0) } ?? "?"
+        log("PVU=\(pvuStr) v3pair=\(hasV3 ? "YES" : "no")")
+        status = "TLLV 解密完成（\(recs.count) 条，PVU=\(pvuStr)，v3pair=\(hasV3 ? "YES" : "no")）"
     }
 
     // MARK: ④ 发中继拿 CKC 并喂回系统
