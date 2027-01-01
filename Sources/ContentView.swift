@@ -32,6 +32,7 @@ struct ContentView: View {
                     Picker("App 证书", selection: $m.certChoice) {
                         Text("dev 1024（Apple 签发）").tag(0)
                         Text("fps2048（Apple 签发 2048）").tag(1)
+                        Text("自签 2048（私钥自持，可解密）").tag(2)
                     }
                     Picker("protocolVersions", selection: $m.protoVersionChoice) {
                         Text("默认（nil）").tag(0)

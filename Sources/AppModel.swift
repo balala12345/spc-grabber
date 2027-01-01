@@ -46,7 +46,7 @@ final class AppModel: ObservableObject {
     @Published var licURL = "http://192.168.1.101:8902/fps_ksm"
     @Published var adamId = ""
     @Published var svcId = ""
-    @Published var certChoice = 0        // 0 = dev1024 (Apple 签发), 1 = 自签 2048
+    @Published var certChoice = 0        // 0 = dev1024 (Apple 签发), 1 = fps2048 (Apple 签发), 2 = 自签 2048 (私钥自持，可解密)
     @Published var protoVersionChoice = 0 // 0=默认(nil) 1=[1,2] 2=[2] 3=[1,2,3]
     @Published var status = "就绪"
     @Published var spcB64 = ""
@@ -61,11 +61,27 @@ final class AppModel: ObservableObject {
     private func log(_ s: String) { logs.append(s) }
 
     private func certData() -> Data {
-        certChoice == 0 ? EmbeddedCreds.dev1024Cert : EmbeddedCreds.fps2048Cert
+        switch certChoice {
+        case 0: return EmbeddedCreds.dev1024Cert
+        case 1: return EmbeddedCreds.fps2048Cert
+        default: return EmbeddedCreds.self2048Cert
+        }
     }
 
     private func keyData() -> Data {
-        certChoice == 0 ? EmbeddedCreds.dev1024Key : Data()
+        switch certChoice {
+        case 0: return EmbeddedCreds.dev1024Key
+        case 2: return EmbeddedCreds.self2048Key
+        default: return Data()
+        }
+    }
+
+    private var certName: String {
+        switch certChoice {
+        case 0: return "dev1024"
+        case 1: return "fps2048"
+        default: return "self2048"
+        }
     }
 
     // MARK: ① 从 HLS 提取 skd URI
@@ -148,7 +164,7 @@ final class AppModel: ObservableObject {
             spcB64 = spc.base64EncodedString()
             spcSize = spc.count
             tllvLines = []
-            log("SPC \(spc.count) B 生成成功（证书: \(certChoice == 0 ? "dev1024" : "fps2048")）")
+            log("SPC \(spc.count) B 生成成功（证书: \(certName)）")
             status = "SPC 已生成 \(spc.count) B"
         } catch {
             log("SPC 生成失败: \(error.localizedDescription)")
