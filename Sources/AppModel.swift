@@ -8,32 +8,77 @@ import UIKit
 final class KeyRequestDriver: NSObject, AVContentKeySessionDelegate {
     private let session: AVContentKeySession
     private var cont: CheckedContinuation<AVContentKeyRequest, Error>?
+    private var awaitingId: String?
+    private var lastPending: AVContentKeyRequest?
+    private var cancelledIds = Set<String>()
+    private let lock = NSLock()
 
     override init() {
         session = AVContentKeySession(keySystem: .fairPlayStreaming)
         super.init()
     }
 
+    /// 结束上一轮挂着的 keyRequest，避免 60s 后系统的 -19152 超时错误投给下一轮
+    func endPendingIfAny() {
+        lock.lock()
+        let p = lastPending
+        lastPending = nil
+        if let p = p, let id = (p.identifier as? String) { cancelledIds.insert(id) }
+        lock.unlock()
+        if let p = p {
+            p.processContentKeyResponseError(NSError(domain: "SpcGrabber", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "replaced by a new request"]))
+        }
+    }
+
     func request(identifier: String) async throws -> AVContentKeyRequest {
-        try await withCheckedThrowingContinuation { (c: CheckedContinuation<AVContentKeyRequest, Error>) in
+        endPendingIfAny()
+        return try await withCheckedThrowingContinuation { (c: CheckedContinuation<AVContentKeyRequest, Error>) in
+            self.lock.lock()
             self.cont = c
+            self.awaitingId = identifier
+            self.lock.unlock()
             self.session.setDelegate(self, queue: .main)
             self.session.processContentKeyRequest(withIdentifier: identifier,
                                                   initializationData: nil, options: nil)
         }
     }
 
+    /// 授权响应处理后调用，清掉 pending 标记
+    func markResponded() {
+        lock.lock()
+        if let p = lastPending, let id = (p.identifier as? String) { cancelledIds.remove(id) }
+        lastPending = nil
+        lock.unlock()
+    }
+
     func contentKeySession(_ session: AVContentKeySession, didProvide keyRequest: AVContentKeyRequest) {
+        lock.lock()
         let c = cont
         cont = nil
+        awaitingId = nil
+        lastPending = keyRequest
+        lock.unlock()
         c?.resume(returning: keyRequest)
     }
 
     func contentKeySession(_ session: AVContentKeySession, contentKeyRequest keyRequest: AVContentKeyRequest,
                            didFailWithError error: Error) {
-        let c = cont
+        let id = (keyRequest.identifier as? String) ?? ""
+        lock.lock()
+        if cancelledIds.contains(id) {
+            cancelledIds.remove(id)
+            lock.unlock()
+            return
+        }
+        guard let c = cont, awaitingId == id || awaitingId == nil else {
+            lock.unlock()
+            return
+        }
         cont = nil
-        c?.resume(throwing: error)
+        awaitingId = nil
+        lock.unlock()
+        c.resume(throwing: error)
     }
 }
 
@@ -242,6 +287,7 @@ final class AppModel: ObservableObject {
             if let p = pending {
                 p.processContentKeyResponse(AVContentKeyResponse(fairPlayStreamingKeyResponseData: ckc))
                 log("processContentKeyResponse 完成（系统已接受 CKC）")
+                driver.markResponded()
             } else {
                 log("没有 pending keyRequest，只展示 CKC")
             }
