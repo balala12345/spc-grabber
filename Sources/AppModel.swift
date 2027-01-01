@@ -47,6 +47,7 @@ final class AppModel: ObservableObject {
     @Published var adamId = ""
     @Published var svcId = ""
     @Published var certChoice = 0        // 0 = dev1024 (Apple 签发), 1 = 自签 2048
+    @Published var protoVersions = false // true → options 带 protocolVersions [1,2]（v2 协议：KEYVER=2/4K）
     @Published var status = "就绪"
     @Published var spcB64 = ""
     @Published var spcSize = 0
@@ -60,11 +61,11 @@ final class AppModel: ObservableObject {
     private func log(_ s: String) { logs.append(s) }
 
     private func certData() -> Data {
-        certChoice == 0 ? EmbeddedCreds.dev1024Cert : EmbeddedCreds.self2048Cert
+        certChoice == 0 ? EmbeddedCreds.dev1024Cert : EmbeddedCreds.fps2048Cert
     }
 
     private func keyData() -> Data {
-        certChoice == 0 ? EmbeddedCreds.dev1024Key : EmbeddedCreds.self2048Key
+        certChoice == 0 ? EmbeddedCreds.dev1024Key : Data()
     }
 
     // MARK: ① 从 HLS 提取 skd URI
@@ -134,13 +135,17 @@ final class AppModel: ObservableObject {
             let cert = certData()
             let req = try await driver.request(identifier: cidStr)
             let idStr = (req.identifier as? String) ?? cidStr
+            var opts: [String: Any]? = nil
+            if protoVersions {
+                opts = [AVContentKeyRequestProtocolVersionsKey: [1, 2]]
+            }
             let spc = try await req.makeStreamingContentKeyRequestData(
-                forApp: cert, contentIdentifier: Data(idStr.utf8), options: nil)
+                forApp: cert, contentIdentifier: Data(idStr.utf8), options: opts)
             pending = req
             spcB64 = spc.base64EncodedString()
             spcSize = spc.count
             tllvLines = []
-            log("SPC \(spc.count) B 生成成功（证书: \(certChoice == 0 ? "dev1024" : "self2048")）")
+            log("SPC \(spc.count) B 生成成功（证书: \(certChoice == 0 ? "dev1024" : "fps2048")）")
             status = "SPC 已生成 \(spc.count) B"
         } catch {
             log("SPC 生成失败: \(error.localizedDescription)")

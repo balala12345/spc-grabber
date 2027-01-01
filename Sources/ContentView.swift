@@ -31,8 +31,9 @@ struct ContentView: View {
                         .autocorrectionDisabled()
                     Picker("App 证书", selection: $m.certChoice) {
                         Text("dev 1024（Apple 签发）").tag(0)
-                        Text("自签 2048").tag(1)
+                        Text("fps2048（Apple 签发 2048）").tag(1)
                     }
+                    Toggle("protocolVersions [1,2]（v2 协议 SPC）", isOn: $m.protoVersions)
                 }
 
                 Section("操作") {
